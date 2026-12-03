@@ -10,7 +10,6 @@ env/
 __pycache__/
 **/__pycache__/
 
-*.docx
 train_model.py
 Dockerfile
 .dockerignore
