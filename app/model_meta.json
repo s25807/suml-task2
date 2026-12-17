@@ -1,0 +1,15 @@
+{
+  "best_model": "KNN",
+  "metrics": {
+    "accuracy": 0.9667,
+    "f1_macro": 0.9666,
+    "precision_macro": 0.9697,
+    "recall_macro": 0.9667,
+    "roc_auc_ovr_macro": 0.9983
+  },
+  "evaluation_split": "validation",
+  "mlflow_run_id": "cb37e89873044e0da1380d3f21b7b565",
+  "version": "v1.0.0",
+  "registered_model": "IrisModel",
+  "registry_version": "4"
+}
