@@ -1,0 +1,13 @@
+{
+  "best_model": "SVM",
+  "metrics": {
+    "accuracy": 0.9333333333333333,
+    "f1_macro": 0.9333333333333332,
+    "precision_macro": 0.9333333333333332,
+    "recall_macro": 0.9333333333333332,
+    "roc_auc_ovr_macro": 0.9933333333333333
+  },
+  "metrics_split": "validation",
+  "mlflow_run_id": "de545cd47157464b9be7ab4904ad124d",
+  "version": "v1.0.0"
+}
