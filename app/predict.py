@@ -3,7 +3,7 @@ from pathlib import Path
 import joblib
 from sklearn.datasets import load_iris
 
-MODEL_PATH = Path(__file__).resolve().parent.parent / "model.joblib"
+MODEL_PATH = Path(__file__).resolve().parent / "model.joblib"
 model = joblib.load(MODEL_PATH)
 
 SPECIES_NAMES = load_iris().target_names
