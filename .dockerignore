@@ -13,3 +13,7 @@ __pycache__/
 train_model.py
 Dockerfile
 .dockerignore
+
+mlflow.db*
+mlruns/
+mlartifacts/
