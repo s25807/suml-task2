@@ -1,11 +1,19 @@
+import json
+from pathlib import Path
+
 import streamlit as st
 
 from predict import predict
 
+META_PATH = Path(__file__).resolve().parent / "model_meta.json"
+MLFLOW_UI_URL = "http://localhost:5000"
+
+meta = json.loads(META_PATH.read_text())
+
 st.title("Iris Species Predictor")
 st.write(
     "Enter the measurements of an iris flower (in centimeters) and click "
-    "**Predict**. The app uses a trained Logistics Regression model to predict "
+    f"**Predict**. The app uses a trained {meta['best_model']} model to predict "
     "whether the flower is *Setosa*, *Versicolor* or *Virginica*."
 )
 
@@ -18,3 +26,10 @@ if st.button("Predict"):
     features = [sepal_length, sepal_width, petal_length, petal_width]
     species = predict(features)
     st.success(f"Predicted species: {species.capitalize()}")
+
+st.divider()
+st.caption(f"Version: {meta['version']}")
+st.caption(f"Best model: {meta['best_model']}")
+st.caption(f"MLflow run: `{meta['mlflow_run_id']}`")
+st.caption(f"Accuracy (validation): {meta['metrics']['accuracy']:.3f}")
+st.markdown(f"[Open MLflow UI]({MLFLOW_UI_URL})")
