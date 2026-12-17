@@ -1,6 +1,8 @@
 import json
 import os
 import tempfile
+import urllib.request
+from pathlib import Path
 
 import joblib
 import matplotlib
@@ -25,7 +27,7 @@ from sklearn.metrics import (
 from sklearn.model_selection import train_test_split
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import StandardScaler
+from sklearn.preprocessing import StandardScaler, label_binarize
 from sklearn.svm import SVC
 
 TRACKING_URI = "http://127.0.0.1:5000"
@@ -34,23 +36,35 @@ REGISTERED_MODEL_NAME = "IrisModel"
 PROJECT_VERSION = "v1.0.0"
 RANDOM_STATE = 42
 
-MODEL_PATH = os.path.join("app", "model.joblib")
-META_PATH = os.path.join("app", "model_meta.json")
+APP_DIR = Path(__file__).resolve().parent / "app"
+MODEL_PATH = APP_DIR / "model.joblib"
+META_PATH = APP_DIR / "model_meta.json"
 
-# 1 - load
+try:
+    urllib.request.urlopen(f"{TRACKING_URI}/health", timeout=5).close()
+except OSError as error:
+    raise SystemExit(
+        f"No MLflow server at {TRACKING_URI} ({error}).\n"
+        "Start it in another terminal, from the project root:\n"
+        " mlflow server --backend-store-uri sqlite:///mlflow.db --port 5000"
+    )
+
 iris = load_iris()
 X = iris.data
 y = iris.target
 
-# 2 - one reproducible split; all metrics below are computed on the validation split
 X_train, X_val, y_train, y_val = train_test_split(
     X, y, test_size=0.20, random_state=RANDOM_STATE, stratify=y
 )
 
+X_train, X_test, y_train, y_test = train_test_split(
+    X_train, y_train, test_size=0.25, random_state=RANDOM_STATE, stratify=y_train
+)
+
 print("Training samples:  ", X_train.shape[0])
 print("Validation samples:", X_val.shape[0])
+print("Test samples:      ", X_test.shape[0])
 
-# 3 - candidate models with their own relevant parameters
 candidates = {
     "Random Forest": (
         RandomForestClassifier,
@@ -64,7 +78,6 @@ candidates = {
     ),
     "SVM": (
         SVC,
-        # probability=True so that multiclass ROC-AUC can be calculated
         {"C": 1.0, "kernel": "rbf", "gamma": "scale", "probability": True,
          "random_state": RANDOM_STATE},
         True,
@@ -81,7 +94,6 @@ mlflow.set_experiment(EXPERIMENT_NAME)
 
 results = []
 
-# 4 - one MLflow run per model
 for name, (model_class, params, use_scaler) in candidates.items():
     steps = [("classifier", model_class(**params))]
     if use_scaler:
@@ -116,7 +128,6 @@ for name, (model_class, params, use_scaler) in candidates.items():
             "evaluation_split": "validation",
         })
 
-        # artifacts are written to a per-run temp directory, then logged
         with tempfile.TemporaryDirectory() as tmp_dir:
             cm = confusion_matrix(y_val, y_pred)
             disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=iris.target_names)
@@ -133,8 +144,6 @@ for name, (model_class, params, use_scaler) in candidates.items():
 
             mlflow.log_artifacts(tmp_dir)
 
-        # MLflow saves sklearn models with skops; Random Forest and KNN internals
-        # must be explicitly trusted (safe here because this script trained them)
         model_info = mlflow.sklearn.log_model(
             model,
             name="model",
@@ -156,13 +165,10 @@ for name, (model_class, params, use_scaler) in candidates.items():
             "model_uri": model_info.model_uri,
         })
 
-# 5 - select the winner by F1-macro (first one wins on a tie)
 best = max(results, key=lambda r: r["metrics"]["f1_macro"])
 
-# 6 - register only the winner
 registered = mlflow.register_model(best["model_uri"], REGISTERED_MODEL_NAME)
 
-# 7 - save the winner for the Streamlit app
 joblib.dump(best["model"], MODEL_PATH)
 
 meta = {
@@ -177,10 +183,12 @@ meta = {
 with open(META_PATH, "w") as f:
     json.dump(meta, f, indent=2)
 
-# 8 - check that the saved model can make a prediction
 loaded_model = joblib.load(MODEL_PATH)
 sample_prediction = loaded_model.predict([[5.1, 3.5, 1.4, 0.2]])[0]
 print("\nSaved model prediction for [5.1, 3.5, 1.4, 0.2]:", iris.target_names[sample_prediction])
+
+test_f1 = f1_score(y_test, loaded_model.predict(X_test), average="macro")
+print(f"{best['name']} scored on the untouched test set: f1_macro={test_f1:.4f}")
 
 print(f"\nBest model: {best['name']} (f1_macro={best['metrics']['f1_macro']:.4f})")
 print(f"Registered {REGISTERED_MODEL_NAME} version {registered.version}")
